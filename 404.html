@@ -21,6 +21,27 @@
     <meta id="itemTitle" itemprop="name" content="直播">
     <meta id="itemDescription" itemprop="description" content="点击进入直播间">
     <meta id="itemImage" itemprop="image" content="/share-logo.png?v=20260815">
+    <!-- 固定字体：禁止 iOS 微信跟随系统字体大小缩放页面（保证下方缩放比实测准确） -->
+    <script>
+        (function () {
+            function handleFontSize() {
+                WeixinJSBridge.invoke('setFontSizeCallback', { 'fontSize': 0 });
+                WeixinJSBridge.on('menu:setfont', function () {
+                    WeixinJSBridge.invoke('setFontSizeCallback', { 'fontSize': 0 });
+                });
+            }
+            if (typeof WeixinJSBridge == "object" && typeof WeixinJSBridge.invoke == "function") {
+                handleFontSize();
+            } else {
+                if (document.addEventListener) {
+                    document.addEventListener("WeixinJSBridgeReady", handleFontSize, false);
+                } else if (document.attachEvent) {
+                    document.attachEvent("WeixinJSBridgeReady", handleFontSize);
+                    document.attachEvent("onWeixinJSBridgeReady", handleFontSize);
+                }
+            }
+        })();
+    </script>
     <style>
         * {
             margin: 0;
@@ -63,6 +84,39 @@
             z-index: 1;
         }
 
+        /* 内页加载失败时的可见提示层 */
+        #loadError {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 3;
+            background: rgba(0, 0, 0, 0.88);
+            color: #fff;
+            font-size: 16px;
+            text-align: center;
+            display: none;
+        }
+
+        #loadError .load-error-box {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            padding: 24px 32px;
+            background: #1f1f1f;
+            border-radius: 10px;
+            line-height: 1.6;
+            white-space: nowrap;
+        }
+
+        #loadError .load-error-tip {
+            font-size: 13px;
+            color: #bbb;
+            margin-top: 10px;
+        }
+
         #errorMessage {
             position: relative;
             z-index: 2;
@@ -81,9 +135,22 @@
     <img id="shareCover" src="/share-logo.png?v=20260815" width="300" height="300"
         alt="直播">
     <iframe id="liveFrame" allow="autoplay; fullscreen" allowfullscreen></iframe>
+    <!-- 内页加载失败提示（默认隐藏） -->
+    <div id="loadError">
+        <div class="load-error-box">
+            直播间加载失败
+            <div class="load-error-tip">请检查网络后重新进入</div>
+        </div>
+    </div>
     <script>
         (function () {
-            var LIVE_ORIGIN = 'https://dz.lncpz.cn';
+            var LIVE_ORIGIN = 'https://live.hntslw.cn';
+
+            /* iframe 是否真正加载成功（由内页发出的 live-ready 消息确认） */
+            var liveReady = false;
+
+            /* 加载超时定时器 */
+            var loadTimer = null;
 
             var oauthCode = '';
 
@@ -103,6 +170,30 @@
             var DEFAULT_IMAGE = '/share-logo.png?v=20260815';
 
             var liveFrame = document.getElementById('liveFrame');
+
+            /*
+             * 系统大字体(textZoom)适配：
+             * 壳页面与 iframe 处于同一 WebView，缩放比一致，
+             * 直接在本页实测后先放大 iframe 再整体缩回，均匀抵消文字缩放。
+             * iOS 已由上方 WeixinJSBridge 锁定字体，此处测得为 1，不会触发。
+             */
+            (function fixFontScale() {
+                try {
+                    var span = document.createElement('span');
+                    span.style.cssText = 'font-size:16px;position:absolute;left:-9999px;top:-9999px;';
+                    span.textContent = '测试';
+                    document.body.appendChild(span);
+                    var fs = parseFloat(window.getComputedStyle(span).fontSize);
+                    document.body.removeChild(span);
+                    var scale = fs / 16;
+                    if (scale > 0 && Math.abs(scale - 1) > 0.02) {
+                        liveFrame.style.width = (scale * 100) + '%';
+                        liveFrame.style.height = (scale * 100) + '%';
+                        liveFrame.style.transform = 'scale(' + (1 / scale) + ')';
+                        liveFrame.style.transformOrigin = '0 0';
+                    }
+                } catch (e) {}
+            })();
 
             /*
              * 更新页面标题和分享资料
@@ -252,6 +343,20 @@
                     var data = event.data || {};
 
                     /*
+                     * 内页已开始执行，标记加载成功并取消超时提示
+                     */
+                    if (data.type === 'live-ready') {
+                        liveReady = true;
+
+                        if (loadTimer) {
+                            clearTimeout(loadTimer);
+                            loadTimer = null;
+                        }
+
+                        return;
+                    }
+
+                    /*
                      * 接收直播名称和描述
                      */
                     if (
@@ -368,6 +473,12 @@
                 targetUrl += '&debugwx=1';
             }
 
+            // 临时诊断参数透传：?diag=1 时让内页显示屏幕/字体缩放参数
+            if (new URLSearchParams(
+                window.location.search).get('diag') === '1') {
+                targetUrl += '&diag=1';
+            }
+
             // 支付返回：通知 room.php 直接播放直播画面，不再显示“点击观看”按钮
             if (payResult) {
                 targetUrl += '&autoplay=1';
@@ -399,6 +510,23 @@
              * 最后设置 iframe 地址
              */
             liveFrame.src = targetUrl;
+
+            /*
+             * 加载失败兜底：超过 10 秒仍未收到内页的 live-ready 消息，
+             * 说明内页很可能没有加载成功（如域名被拦截、网络异常），
+             * 在壳页面显示可见提示，避免用户只看到黑屏。
+             */
+            // loadTimer = setTimeout(function () {
+            //     if (!liveReady) {
+            //         var errorBox =
+            //             document.getElementById(
+            //                 'loadError');
+
+            //         if (errorBox) {
+            //             errorBox.style.display = 'block';
+            //         }
+            //     }
+            // }, 10000);
         })();
     </script>
 </body>
