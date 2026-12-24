@@ -58,18 +58,28 @@
         }
 
         /*
-         * 实际存在于页面中的分享图片。
-         * 图片位于 iframe 后面，用户看不到，但微信可以读取。
+         * 分享卡片取值区：真实渲染但移出可视区域。
+         * 微信生成转发卡片时会读取页面中真实的图片元素与文本节点，
+         * 必须保持元素被渲染（不能用 display:none），否则会被忽略。
          */
         #shareCover {
-            position: fixed;
-            left: 0;
+            position: absolute;
+            left: -9999px;
             top: 0;
             width: 300px;
             height: 300px;
             object-fit: cover;
             pointer-events: none;
-            z-index: 0;
+        }
+
+        #shareDescText {
+            position: absolute;
+            left: -9999px;
+            top: 320px;
+            width: 300px;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #000;
         }
 
         #liveFrame {
@@ -131,9 +141,10 @@
 </head>
 
 <body>
-    <!-- 不要删除，这是给微信读取的实际图片 -->
-    <img id="shareCover" src="/share-logo.png?v=20260815" width="300" height="300"
+    <!-- 不要删除，这是给微信读取的实际图片与描述文本 -->
+    <img id="shareCover" src="https://ccwww1234.github.io/share-logo.png" width="300" height="300"
         alt="直播">
+    <div id="shareDescText">点击进入直播间</div>
     <iframe id="liveFrame" allow="autoplay; fullscreen" allowfullscreen></iframe>
     <!-- 内页加载失败提示（默认隐藏） -->
     <div id="loadError">
@@ -267,6 +278,18 @@
                 if (shareCover) {
                     shareCover.src = image;
                     shareCover.alt = title;
+                }
+
+                /*
+                 * 同步页面中的真实文本节点，
+                 * 微信生成转发卡片时会读取它作为描述。
+                 */
+                var shareDescText =
+                    document.getElementById(
+                        'shareDescText');
+
+                if (shareDescText) {
+                    shareDescText.textContent = description;
                 }
 
                 console.log(
