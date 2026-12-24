@@ -429,9 +429,19 @@
             extractOAuthFromUrl();
 
             /*
-             * 解析地址：
-             * /web/live/30/1
+             * 解析地址（路径优先，参数兜底）：
+             * 1. 路径模式：/web/live/30/1 → id=30, spid=1
+             * 2. 参数模式：/live.html?rid=30&spid=1 → id=30, spid=1
+             * 3. 参数简化：/live.html?rid=30 → id=30, spid 从 room.php 缓存读取
              */
+            var params =
+                new URLSearchParams(
+                    window.location.search);
+
+            var id = '';
+            var spid = '';
+
+            // 先尝试从路径解析 /web/live/{id}/{spid}
             var parts =
                 window.location.pathname
                     .split('/')
@@ -443,7 +453,17 @@
                 parts.indexOf('live');
 
             if (
-                liveIndex === -1 || !parts[liveIndex + 1] || !parts[liveIndex + 2]) {
+                liveIndex !== -1 && parts[liveIndex + 1] && parts[liveIndex + 2]) {
+                // 路径模式：/web/live/30/1
+                id = parts[liveIndex + 1];
+                spid = parts[liveIndex + 2];
+            } else {
+                // 参数模式：/live.html?rid=30&spid=1
+                id = params.get('rid') || '';
+                spid = params.get('spid') || '';
+            }
+
+            if (!id) {
                 document.body.innerHTML =
                     '<div id="errorMessage">' +
                     '参数错误' +
@@ -452,22 +472,20 @@
                 return;
             }
 
-            var id =
-                parts[liveIndex + 1];
-
-            var spid =
-                parts[liveIndex + 2];
-
             var targetUrl =
                 LIVE_ORIGIN +
                 '/live/room.php?id=' +
-                encodeURIComponent(id) +
-                '&spid=' +
-                encodeURIComponent(spid) +
-                '&sh=' +
+                encodeURIComponent(id);
+
+            if (spid) {
+                targetUrl += '&spid=' + encodeURIComponent(spid);
+            }
+
+            targetUrl += '&sh=' +
                 encodeURIComponent(
                     window.location.origin +
-                    window.location.pathname);
+                    window.location.pathname +
+                    window.location.search);
 
             if (oauthCode && oauthState) {
                 targetUrl +=
