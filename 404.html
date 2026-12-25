@@ -12,15 +12,15 @@
     <meta id="shareDescription" property="og:description" content="点击进入直播间">
     <meta property="og:type" content="website">
     <!-- 微信分享图片：必须使用绝对路径，否则微信抓取器无法可靠解析 -->
-    <meta id="shareImage" property="og:image" content="https://ccwww1234.github.io/share-logo.png">
-    <meta property="og:image:secure_url" content="https://ccwww1234.github.io/share-logo.png">
+    <meta id="shareImage" property="og:image" content="https://ccwww1234.github.io/share-logo.jpg">
+    <meta property="og:image:secure_url" content="https://ccwww1234.github.io/share-logo.jpg">
     <meta property="og:image:width" content="300">
     <meta property="og:image:height" content="300">
-    <link id="shareImageLink" rel="image_src" href="https://ccwww1234.github.io/share-logo.png">
+    <link id="shareImageLink" rel="image_src" href="https://ccwww1234.github.io/share-logo.jpg">
     <!-- 兼容其他分享抓取方式 -->
     <meta id="itemTitle" itemprop="name" content="直播">
     <meta id="itemDescription" itemprop="description" content="点击进入直播间">
-    <meta id="itemImage" itemprop="image" content="https://ccwww1234.github.io/share-logo.png">
+    <meta id="itemImage" itemprop="image" content="https://ccwww1234.github.io/share-logo.jpg">
     <!-- 固定字体：禁止 iOS 微信跟随系统字体大小缩放页面（保证下方缩放比实测准确） -->
     <script>
         (function () {
@@ -142,7 +142,7 @@
 
 <body>
     <!-- 不要删除，这是给微信读取的实际图片与描述文本 -->
-    <img id="shareCover" src="https://ccwww1234.github.io/share-logo.png" width="300" height="300"
+    <img id="shareCover" src="https://ccwww1234.github.io/share-logo.jpg" width="300" height="300"
         alt="直播">
     <div id="shareDescText">点击进入直播间</div>
     <iframe id="liveFrame" allow="autoplay; fullscreen" allowfullscreen></iframe>
@@ -179,7 +179,7 @@
              * 不再使用 fxfx.stmpsk.cn 的 HTTP 图片。
              * 必须使用绝对路径，否则微信抓取器无法可靠解析。
              */
-            var DEFAULT_IMAGE = 'https://ccwww1234.github.io/share-logo.png';
+            var DEFAULT_IMAGE = 'https://ccwww1234.github.io/share-logo.jpg';
 
             var liveFrame = document.getElementById('liveFrame');
 
